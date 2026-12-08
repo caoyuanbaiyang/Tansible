@@ -101,6 +101,7 @@ class Tansible(object):
                         if modelname == "GetHostList":
                             C.log.info(f"主机列表：{hostname_list}")
                             continue
+                        # 并行模式下的BreakPoint 模块为保留代码，是为兼容之前的action yaml配置。
                         if modelname == "BreakPoint":
                             # 等待所有线程完成
                             C.log.info("等待所有线程执行完成...")
@@ -110,6 +111,11 @@ class Tansible(object):
                         # 每个模块都要对所有设置的主机去执行，因此此处遍历所有主机去调用模块动作
                         for hostname in hostname_list:
                             futures.append(t.submit(self.__action_func_inner, taskname, hostname, modelname, param))
+
+                        # 并行只能在同一个模块多个主机间，不同的模块间为串行运行
+                        C.log.info("等待所有线程执行完成...")
+                        concurrent.futures.wait(futures)
+                        C.log.info("所有线程执行完成")
         for future in futures:
             self.result.append(future.result(timeout=120))
 
