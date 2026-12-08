@@ -1,0 +1,520 @@
+(function () {
+  'use strict';
+
+  var $ = function (selector, root) { return (root || document).querySelector(selector); };
+  var $$ = function (selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); };
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function toast(message, isError) {
+    var box = $('#toast');
+    if (!box) { return; }
+    box.textContent = message;
+    box.className = 'tr-toast show' + (isError ? ' error' : '');
+    window.setTimeout(function () { box.className = 'tr-toast'; }, 4000);
+  }
+
+  async function api(url, options) {
+    var opts = options || {};
+    opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+    var response = await fetch(url, opts);
+    var data;
+    try { data = await response.json(); } catch (e) { throw new Error('接口返回格式错误'); }
+    if (!response.ok || data.ok === false) { throw new Error(data.error || '请求失败'); }
+    return data;
+  }
+
+  function uid() {
+    return 't_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
+  function readDraft() {
+    try { return JSON.parse(localStorage.getItem('task_run_draft') || '{}'); } catch (e) { return {}; }
+  }
+
+  function writeDraft() {
+    if (document.body.dataset.page !== 'config') { return; }
+    localStorage.setItem('task_run_draft', JSON.stringify({ tasks: window.__tasks, workers: window.__workers, actionPath: window.__actionPath }));
+  }
+
+  function initConfigPage() {
+    var FALLBACK_TEMPLATE = "cmd: 'hostname'\ntimeout: 10\n";
+    var init = window.TASK_RUN_INIT || {};
+    var status = init.status || {};
+    var modules = [];
+    var moduleMap = {};
+    var draft = readDraft();
+    var tasks = Array.isArray(draft.tasks) && draft.tasks.length ? draft.tasks : [newTask()];
+    var workers = draft.workers || 4;
+    var actionPath = draft.actionPath || init.default_action_file || 'config/action_generated.yaml';
+
+    window.__tasks = tasks;
+    window.__workers = workers;
+    window.__actionPath = actionPath;
+
+    function newTask() {
+      return { id: uid(), name: '', hosts: [], hostDetails: [], groups: [], module: 'Tshell', config_text: moduleMap.Tshell ? moduleMap.Tshell.template : FALLBACK_TEMPLATE };
+    }
+
+    function templateFor(name) {
+      return moduleMap[name] ? moduleMap[name].template : '';
+    }
+
+    function findTask(id) {
+      for (var i = 0; i < tasks.length; i++) { if (tasks[i].id === id) { return tasks[i]; } }
+      return null;
+    }
+
+    function setStatusUI() {
+      $('#hostsFile').value = status.hosts_file || init.default_hosts_file || '';
+      $('#groupsFile').value = status.groups_file || init.default_groups_file || '';
+      $('#workers').value = workers;
+      $('#actionPath').value = actionPath;
+      var text = '主机 ' + (status.hosts_count || '0') + ' 台 · 加载于 ' + (status.hosts_loaded_at || '未加载');
+      if (status.startup_error) { text += ' · ' + status.startup_error; }
+      $('#configStatus').textContent = text;
+      $('#groupStatus').textContent = status.groups_loaded
+        ? '已加载 ' + (status.groups_count || '0') + ' 个组 · ' + (status.groups_loaded_at || '')
+        : '未加载，群组选择不可用';
+    }
+
+    function renderTasks() {
+      var html = tasks.map(function (task, index) {
+        var details = task.hostDetails || [];
+        var chips = details.map(function (h) {
+          return '<span class="tr-chip">' + esc(h.hostname) + ' · ' + esc(h.ip) + '</span>';
+        });
+        if (!details.length) {
+          chips = (task.hosts || []).map(function (h) { return '<span class="tr-chip">' + esc(h) + '</span>'; });
+        }
+        chips = chips.concat((task.groups || []).map(function (g) {
+          if (g === 'ALL') { return '<span class="tr-chip">ALL · 全部主机</span>'; }
+          return '<span class="tr-chip">group: ' + esc(g) + '</span>';
+        }));
+        var selectedCount = (task.hosts || []).length + (task.groups || []).length;
+
+        var options = modules.length ? modules.map(function (m) {
+          return '<option value="' + esc(m.name) + '"' + (m.available ? '' : ' disabled') + (m.name === task.module ? ' selected' : '') + '>' +
+            esc(m.name) + (m.available ? '' : '（' + esc(m.reason) + '）') + '</option>';
+        }).join('') : '<option value="' + esc(task.module) + '">' + esc(task.module) + '</option>';
+
+        return '' +
+          '<section class="tr-card tr-task" data-id="' + esc(task.id) + '">' +
+            '<div class="tr-row tr-between" style="margin-bottom:12px;">' +
+              '<div class="tr-card-title" style="margin:0;">任务 ' + (index + 1) + '</div>' +
+              '<div class="tr-row">' +
+                '<button data-act="run" class="primary">运行当前任务</button>' +
+                '<button data-act="delete" class="danger">删除</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="tr-grid">' +
+              '<div class="tr-field"><span class="tr-label">任务名称</span><input data-field="name" value="' + esc(task.name) + '" placeholder="例如：检查磁盘使用率"></div>' +
+              '<div class="tr-field"><span class="tr-label">主机与群组</span>' +
+                '<div class="tr-row"><button data-act="pick">选择主机</button><span class="tr-muted">' + selectedCount + ' 项已选</span></div>' +
+                '<div class="tr-chips">' + (chips.length ? chips.join('') : '<span class="tr-muted">尚未选择主机</span>') + '</div>' +
+              '</div>' +
+              '<div class="tr-field"><span class="tr-label">模块，单选</span><select data-field="module">' + options + '</select></div>' +
+            '</div>' +
+            '<div class="tr-field" style="margin-top:12px;">' +
+              '<div class="tr-row tr-between"><span class="tr-label">模块配置，YAML 格式</span><button data-act="template">重置为模板</button></div>' +
+              '<textarea data-field="config_text">' + esc(task.config_text) + '</textarea>' +
+            '</div>' +
+          '</section>';
+      }).join('');
+      $('#taskList').innerHTML = html;
+      writeDraft();
+    }
+
+    function applySelection(taskId, payload) {
+      var task = findTask(taskId);
+      if (!task) { return; }
+      task.hosts = (payload.hosts || []).map(function (h) { return h.hostname; });
+      task.hostDetails = payload.hosts || [];
+      task.groups = payload.groups || [];
+      renderTasks();
+      toast('已更新主机选择');
+    }
+
+    function consumeSelection(taskId) {
+      var key = 'task_run_selection_' + taskId;
+      var raw = localStorage.getItem(key);
+      if (!raw) { return; }
+      try {
+        var payload = JSON.parse(raw);
+        localStorage.removeItem(key);
+        applySelectionQuiet(taskId, payload);
+      } catch (e) {
+        localStorage.removeItem(key);
+      }
+    }
+
+    function applySelectionQuiet(taskId, payload) {
+      var task = findTask(taskId);
+      if (!task) { return; }
+      task.hosts = (payload.hosts || []).map(function (h) { return h.hostname; });
+      task.hostDetails = payload.hosts || [];
+      task.groups = payload.groups || [];
+    }
+
+    function openHostPicker(taskId) {
+      var url = '/hosts?task_id=' + encodeURIComponent(taskId);
+      var win = window.open(url, 'task_hosts_' + taskId, 'width=1180,height=820');
+      if (!win) { window.location.href = url; }
+    }
+
+    function collectPayload() {
+      return {
+        tasks: tasks,
+        workers: workers,
+        path: actionPath,
+        overwrite: $('#overwriteAction').checked
+      };
+    }
+
+    $('#taskList').addEventListener('input', function (event) {
+      var el = event.target;
+      var field = el.dataset.field;
+      var card = el.closest('.tr-task');
+      if (!field || !card) { return; }
+      var task = findTask(card.dataset.id);
+      if (!task || field === 'module') { return; }
+      task[field] = el.value;
+      writeDraft();
+    });
+
+    $('#taskList').addEventListener('change', function (event) {
+      var el = event.target;
+      var field = el.dataset.field;
+      var card = el.closest('.tr-task');
+      if (!field || !card) { return; }
+      var task = findTask(card.dataset.id);
+      if (!task) { return; }
+      if (field === 'module') {
+        var nextModule = el.value;
+        var tpl = templateFor(nextModule);
+        task.module = nextModule;
+        if (tpl) { task.config_text = tpl; }
+        renderTasks();
+        return;
+      }
+    });
+
+    $('#taskList').addEventListener('click', function (event) {
+      var button = event.target.closest('[data-act]');
+      if (!button) { return; }
+      var card = button.closest('.tr-task');
+      if (!card) { return; }
+      var task = findTask(card.dataset.id);
+      var action = button.dataset.act;
+      if (!task) { return; }
+      if (action === 'pick') { openHostPicker(task.id); }
+      if (action === 'template') { task.config_text = templateFor(task.module); renderTasks(); }
+      if (action === 'delete') {
+        tasks = tasks.filter(function (t) { return t.id !== task.id; });
+        window.__tasks = tasks;
+        if (!tasks.length) { tasks = [newTask()]; window.__tasks = tasks; }
+        renderTasks();
+      }
+      if (action === 'run') { runTasks([task], 'single'); }
+    });
+
+    $('#addTaskBtn').addEventListener('click', function () {
+      tasks.push(newTask());
+      window.__tasks = tasks;
+      renderTasks();
+    });
+
+    $('#workers').addEventListener('change', function (event) {
+      workers = event.target.value;
+      window.__workers = workers;
+      writeDraft();
+    });
+
+    $('#actionPath').addEventListener('change', function (event) {
+      actionPath = event.target.value;
+      window.__actionPath = actionPath;
+      writeDraft();
+    });
+
+    $('#loadHostsBtn').addEventListener('click', async function () {
+      try {
+        var res = await api('/api/hosts/load', { method: 'POST', body: JSON.stringify({ path: $('#hostsFile').value }) });
+        status = res.status;
+        setStatusUI();
+        tasks.forEach(function (task) { task.hosts = []; task.hostDetails = []; task.groups = []; });
+        renderTasks();
+        toast('主机已替换加载：' + res.count + ' 台');
+      } catch (e) { toast(e.message, true); }
+    });
+
+    $('#loadGroupsBtn').addEventListener('click', async function () {
+      try {
+        var res = await api('/api/groups/load', { method: 'POST', body: JSON.stringify({ path: $('#groupsFile').value }) });
+        status = res.status;
+        setStatusUI();
+        toast('群组已加载：' + res.count + ' 个');
+      } catch (e) { toast(e.message, true); }
+    });
+
+    $('#saveActionBtn').addEventListener('click', async function () {
+      try {
+        var payload = collectPayload();
+        var res = await api('/api/action/save', { method: 'POST', body: JSON.stringify(payload) });
+        $('#yamlPreview').textContent = res.yaml_text;
+        $('#yamlPreview').hidden = false;
+        toast('已保存 action 文件：' + res.path);
+      } catch (e) { toast(e.message, true); }
+    });
+
+    async function runTasks(list, mode) {
+      try {
+        writeDraft();
+        var res = await api('/api/tasks/run', { method: 'POST', body: JSON.stringify({ tasks: list, workers: workers, mode: mode }) });
+        var win = window.open(res.result_url, 'task_result_' + res.job_id, 'width=1180,height=820');
+        if (!win) { window.location.href = res.result_url; }
+      } catch (e) { toast(e.message, true); }
+    }
+
+    $('#runAllBtn').addEventListener('click', function () { runTasks(tasks, 'all'); });
+
+    window.addEventListener('message', function (event) {
+      if (event.origin !== window.location.origin) { return; }
+      var data = event.data;
+      if (!data || data.type !== 'TASK_RUN_HOSTS_SELECTED') { return; }
+      applySelection(data.payload.taskId, data.payload);
+    });
+
+    api('/api/modules').then(function (res) {
+      modules = res.modules || [];
+      modules.forEach(function (m) { moduleMap[m.name] = m; });
+      tasks.forEach(function (task) {
+        var tpl = templateFor(task.module);
+        if (!task.config_text.trim() || task.config_text.trim() === FALLBACK_TEMPLATE.trim()) {
+          task.config_text = tpl;
+        }
+      });
+      renderTasks();
+    }).catch(function (e) {
+      toast(e.message, true);
+      renderTasks();
+    });
+
+    setStatusUI();
+    tasks.forEach(function (task) { consumeSelection(task.id); });
+    renderTasks();
+  }
+
+  function initHostsPage() {
+    var init = window.TASK_RUN_INIT || {};
+    var taskId = init.task_id || new URLSearchParams(window.location.search).get('task_id') || '';
+    var existing = {};
+    try { existing = JSON.parse(localStorage.getItem('task_run_selection_' + taskId) || '{}'); } catch (e) { existing = {}; }
+
+    function syncAllState() {
+      var all = $('input[data-group="ALL"]');
+      if (!all) { return; }
+      var isAll = all.checked;
+      $$('input[data-host]').forEach(function (cb) {
+        cb.disabled = isAll;
+        if (isAll) { cb.checked = false; }
+      });
+      $$('input[data-group]').forEach(function (cb) {
+        if (cb === all) { return; }
+        cb.disabled = isAll;
+        if (isAll) { cb.checked = false; }
+      });
+    }
+
+    function renderGroups(groups) {
+      var box = $('#groupList');
+      var allChecked = (existing.groups || []).indexOf('ALL') >= 0;
+      var allHtml = '<label class="tr-chip"><input type="checkbox" data-group="ALL"' + (allChecked ? ' checked' : '') + '> ALL（全部主机）</label>';
+      if (!groups.length) {
+        box.innerHTML = allHtml + '<span class="tr-muted">群组未加载或暂无群组；ALL 不依赖群组文件。</span>';
+        syncAllState();
+        updateSelected();
+        return;
+      }
+      box.innerHTML = allHtml + groups.map(function (group) {
+        var checked = (existing.groups || []).indexOf(group.name) >= 0;
+        var title = group.members.join(', ');
+        return '<label class="tr-chip" title="' + esc(title) + '">' +
+          '<input type="checkbox" data-group="' + esc(group.name) + '"' + (checked ? ' checked' : '') + '> ' +
+          esc(group.name) + ' <span class="tr-muted">' + group.count + '</span></label>';
+      }).join('');
+      syncAllState();
+      updateSelected();
+    }
+
+    function renderHosts(hosts, startIndex) {
+      var checkedHosts = {};
+      var offset = startIndex || 0;
+      (existing.hosts || []).forEach(function (h) { checkedHosts[h.hostname] = true; });
+      var rows = hosts.map(function (host, index) {
+        return '<label class="tr-line">' +
+          '<div class="tr-cell"><input type="checkbox" data-host="' + esc(host.hostname) + '" data-ip="' + esc(host.ip) + '"' + (checkedHosts[host.hostname] ? ' checked' : '') + '> <span class="tr-muted">' + (offset + index + 1) + '</span></div>' +
+          '<div class="tr-cell">' + esc(host.hostname) + '</div>' +
+          '<div class="tr-cell">' + esc(host.ip) + '</div>' +
+          '<div class="tr-cell">' + esc(host.username) + '</div>' +
+          '<div class="tr-cell">' + esc(host.connect_type) + '</div>' +
+          '<div class="tr-cell">' + esc(host.source_file) + '</div>' +
+        '</label>';
+      }).join('');
+      $('#hostRows').innerHTML = rows || '<div class="tr-cell">未找到匹配的主机</div>';
+      syncAllState();
+      updateSelected();
+    }
+
+    function updateSelected() {
+      var hosts = $$('input[data-host]:checked').map(function (cb) {
+        return { hostname: cb.dataset.host, ip: cb.dataset.ip };
+      });
+      var groups = $$('input[data-group]:checked').map(function (cb) { return cb.dataset.group; });
+      var chips = hosts.map(function (h) { return '<span class="tr-chip">' + esc(h.hostname) + ' · ' + esc(h.ip) + '</span>'; });
+      chips = chips.concat(groups.map(function (g) {
+        if (g === 'ALL') { return '<span class="tr-chip">ALL · 全部主机</span>'; }
+        return '<span class="tr-chip">group: ' + esc(g) + '</span>';
+      }));
+      $('#selectedList').innerHTML = chips.length ? chips.join('') : '<span class="tr-muted">尚未选择主机</span>';
+      $('#selectedCount').textContent = hosts.length + groups.length + ' 项已选';
+    }
+
+    var currentPage = 1;
+    var pageSize = 200;
+
+    function renderPager(res) {
+      var box = $('#hostPager');
+      if (!box) { return; }
+      var pages = res.pages || 1;
+      var page = res.page || 1;
+      box.innerHTML = '<button data-page="' + (page - 1) + '"' + (page <= 1 ? ' disabled' : '') + '>上一页</button>' +
+        '<span class="tr-muted">第 ' + page + ' / ' + pages + ' 页 · 每页 ' + (res.page_size || pageSize) + ' 条</span>' +
+        '<button data-page="' + (page + 1) + '"' + (page >= pages ? ' disabled' : '') + '>下一页</button>';
+    }
+
+    async function search(targetPage) {
+      if (targetPage) { currentPage = targetPage; }
+      try {
+        var res = await api('/api/hosts/search?q=' + encodeURIComponent($('#hostSearch').value) +
+          '&page=' + currentPage + '&page_size=' + pageSize);
+        renderHosts(res.hosts || [], (currentPage - 1) * pageSize);
+        $('#hostCount').textContent = '查询到 ' + (res.total || 0) + ' 台';
+        renderPager(res);
+      } catch (e) { toast(e.message, true); }
+    }
+
+    $('#hostSearch').addEventListener('keydown', function (event) { if (event.key === 'Enter') { search(1); } });
+    $('#searchBtn').addEventListener('click', function () { search(1); });
+    $('#hostPager').addEventListener('click', function (event) {
+      var btn = event.target.closest('button[data-page]');
+      if (!btn || btn.disabled) { return; }
+      search(Number(btn.dataset.page));
+    });
+    $('#hostRows').addEventListener('change', updateSelected);
+    $('#groupList').addEventListener('change', function () { syncAllState(); updateSelected(); });
+
+    $('#clearBtn').addEventListener('click', function () {
+      $$('input[data-host]').forEach(function (cb) { cb.checked = false; });
+      $$('input[data-group]').forEach(function (cb) { cb.checked = false; });
+      syncAllState();
+      updateSelected();
+    });
+
+    $('#confirmBtn').addEventListener('click', function () {
+      var hosts = $$('input[data-host]:checked').map(function (cb) {
+        return { hostname: cb.dataset.host, ip: cb.dataset.ip };
+      });
+      var groups = $$('input[data-group]:checked').map(function (cb) { return cb.dataset.group; });
+      var payload = { taskId: taskId, hosts: hosts, groups: groups };
+      localStorage.setItem('task_run_selection_' + taskId, JSON.stringify(payload));
+      if (window.opener) {
+        window.opener.postMessage({ type: 'TASK_RUN_HOSTS_SELECTED', payload: payload }, window.location.origin);
+        window.close();
+      } else {
+        window.location.href = '/';
+      }
+    });
+
+    $('#backBtn').addEventListener('click', function () { window.location.href = '/'; });
+
+    api('/api/groups').then(function (res) { renderGroups(res.groups || []); }).catch(function (e) { toast(e.message, true); });
+    search();
+  }
+
+  function initResultPage() {
+    var init = window.TASK_RUN_INIT || {};
+    var jobId = init.job_id || window.location.pathname.split('/').pop();
+
+    function renderJob(job) {
+      $('#jobMeta').textContent = job.id + ' · ' + (job.mode === 'all' ? '全部任务' : '单任务') + ' · 线程数 ' + job.workers;
+      $('#jobMessage').textContent = job.message || '';
+      var results = job.results || [];
+      var success = results.filter(function (r) { return r.status === 'success'; }).length;
+      var failed = results.length - success;
+      var taskNames = {};
+      results.forEach(function (r) { taskNames[r.taskname || '未命名任务'] = 1; });
+      $('#metricJobs').textContent = String(Object.keys(taskNames).length);
+      $('#metricHosts').textContent = String(results.length);
+      $('#metricSuccess').textContent = String(success);
+      $('#metricFailed').textContent = String(failed);
+      $('#metricElapsed').textContent = String(job.elapsed || 0) + 's';
+
+      var rows = results.map(function (r) {
+        var ok = r.status === 'success';
+        return '<div class="tr-line">' +
+          '<div class="tr-cell">' + esc(r.taskname) + '</div>' +
+          '<div class="tr-cell">' + esc(r.hostname) + '</div>' +
+          '<div class="tr-cell">' + esc(r.modelname) + '</div>' +
+          '<div class="tr-cell ' + (ok ? 'tr-status-ok' : 'tr-status-bad') + '">' + (ok ? '成功' : '失败') + '</div>' +
+          '<div class="tr-cell">' + esc(Number(r.costtime || 0).toFixed(1)) + 's</div>' +
+          '<div class="tr-cell">' + esc(r.msg) + '</div>' +
+        '</div>';
+      }).join('');
+      $('#resultRows').innerHTML = rows || '<div class="tr-cell">' + (job.status === 'running' ? '任务执行中，请稍候...' : '暂无执行结果') + '</div>';
+
+      var errorBox = $('#jobError');
+      if (job.error) {
+        errorBox.textContent = job.error;
+        errorBox.className = 'tr-toast show error';
+      } else {
+        errorBox.className = 'tr-toast';
+      }
+
+      var reportBtn = $('#reportBtn');
+      if (job.report_path) {
+        reportBtn.disabled = false;
+        var filename = job.report_path.split('/').pop();
+        reportBtn.onclick = function () { window.location.href = '/task_report/' + encodeURIComponent(filename); };
+      } else {
+        reportBtn.disabled = true;
+        reportBtn.onclick = null;
+      }
+    }
+
+    async function poll() {
+      try {
+        var res = await api('/api/jobs/' + encodeURIComponent(jobId));
+        var job = res.job;
+        renderJob(job);
+        if (job.status === 'running') { window.setTimeout(poll, 1000); }
+      } catch (e) {
+        $('#jobMessage').textContent = e.message;
+        $('#jobError').textContent = e.message;
+        $('#jobError').className = 'tr-toast show error';
+      }
+    }
+
+    $('#backBtn').addEventListener('click', function () { window.location.href = '/'; });
+    $('#reportBtn').disabled = true;
+    poll();
+  }
+
+  var page = document.body.dataset.page;
+  if (page === 'config') { initConfigPage(); }
+  if (page === 'hosts') { initHostsPage(); }
+  if (page === 'result') { initResultPage(); }
+})();

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tansible 主机选择</title>
+  <link rel="stylesheet" href="/task_assets/task_run.css">
+</head>
+<body data-page="hosts">
+  <div class="tr-app">
+    <div class="tr-header">
+      <h1 class="tr-title">为主任务选择主机</h1>
+      <nav class="tr-nav">
+        <a href="/">返回配置页</a>
+      </nav>
+    </div>
+
+    <div id="toast" class="tr-toast"></div>
+
+    <section class="tr-card">
+      <div class="tr-row tr-between">
+        <div class="tr-row">
+          <input id="hostSearch" style="width:280px;" placeholder="搜索主机ID / IP / 用户名">
+          <button id="searchBtn">查询</button>
+          <span id="hostCount" class="tr-muted">正在读取主机索引...</span>
+        </div>
+        <button id="backBtn">返回配置页</button>
+      </div>
+    </section>
+
+    <div class="tr-two-col">
+      <section class="tr-card">
+        <div class="tr-card-title">群组与 ALL</div>
+        <div id="groupList" class="tr-chips" style="margin-bottom:8px;"></div>
+        <div class="tr-muted" style="margin-bottom:14px;">选择 ALL 后将忽略其他主机和群组，且无需加载 groups 文件。</div>
+        <div class="tr-tablewrap tr-hosts-table">
+          <div class="tr-line head">
+            <div class="tr-cell">选择</div>
+            <div class="tr-cell">主机ID</div>
+            <div class="tr-cell">IP</div>
+            <div class="tr-cell">用户名</div>
+            <div class="tr-cell">连接方式</div>
+            <div class="tr-cell">来源</div>
+          </div>
+          <div id="hostRows"></div>
+        </div>
+        <div id="hostPager" class="tr-pager"></div>
+      </section>
+
+      <section class="tr-card">
+        <div class="tr-card-title">已选明细</div>
+        <div class="tr-muted" style="margin-bottom:10px;">确认后将列入任务卡片</div>
+        <div id="selectedList" class="tr-chips" style="margin-bottom:14px;"></div>
+        <div class="tr-row">
+          <button id="confirmBtn" class="primary">确认/选中</button>
+          <button id="clearBtn">清空</button>
+          <span id="selectedCount" class="tr-muted">0 项已选</span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>window.TASK_RUN_INIT = {{ init|tojson }};</script>
+  <script src="/task_assets/task_run.js"></script>
+</body>
+</html>

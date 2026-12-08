@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tansible 运行结果</title>
+  <link rel="stylesheet" href="/task_assets/task_run.css">
+</head>
+<body data-page="result">
+  <div class="tr-app">
+    <div class="tr-header">
+      <h1 class="tr-title">运行结果</h1>
+      <nav class="tr-nav">
+        <a href="/">返回配置页</a>
+      </nav>
+    </div>
+
+    <div id="toast" class="tr-toast"></div>
+    <div id="jobError" class="tr-toast"></div>
+
+    <section class="tr-card">
+      <div class="tr-row tr-between" style="margin-bottom:14px;">
+        <div>
+          <div id="jobMeta" class="tr-card-title" style="margin:0;">正在读取任务状态...</div>
+          <div id="jobMessage" class="tr-muted">正在连接结果服务...</div>
+        </div>
+        <div class="tr-row">
+          <button id="backBtn">返回配置页</button>
+          <button id="reportBtn" disabled>下载 HTML 报告</button>
+        </div>
+      </div>
+      <div class="tr-grid">
+        <div class="tr-metric"><div class="tr-metric-label">任务数</div><div id="metricJobs" class="tr-metric-value">0</div></div>
+        <div class="tr-metric"><div class="tr-metric-label">主机执行</div><div id="metricHosts" class="tr-metric-value">0</div></div>
+        <div class="tr-metric"><div class="tr-metric-label">成功</div><div id="metricSuccess" class="tr-metric-value tr-status-ok">0</div></div>
+        <div class="tr-metric"><div class="tr-metric-label">失败</div><div id="metricFailed" class="tr-metric-value tr-status-bad">0</div></div>
+        <div class="tr-metric"><div class="tr-metric-label">耗时</div><div id="metricElapsed" class="tr-metric-value">0s</div></div>
+      </div>
+    </section>
+
+    <section class="tr-card">
+      <div class="tr-card-title">执行明细</div>
+      <div class="tr-tablewrap">
+        <div class="tr-line head">
+          <div class="tr-cell">任务</div>
+          <div class="tr-cell">主机</div>
+          <div class="tr-cell">模块</div>
+          <div class="tr-cell">状态</div>
+          <div class="tr-cell">耗时</div>
+          <div class="tr-cell">返回信息</div>
+        </div>
+        <div id="resultRows"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>window.TASK_RUN_INIT = {{ init|tojson }};</script>
+  <script src="/task_assets/task_run.js"></script>
+</body>
+</html>
