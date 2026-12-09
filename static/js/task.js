@@ -28,8 +28,8 @@
     return data;
   }
 
-  function uid() {
-    return 't_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  function uid(prefix) {
+    return (prefix || 't') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
   }
 
   // 按内容行数计算编辑框高度：每行约 18px（12px 字号 × 1.5 行高），上下 padding 约 14px
@@ -38,13 +38,41 @@
     return Math.max(80, Math.min(560, lines * 18 + 14));
   }
 
+  var DRAFT_VERSION = 2;
+
   function readDraft() {
-    try { return JSON.parse(localStorage.getItem('task_run_draft') || '{}'); } catch (e) { return {}; }
+    try {
+      var raw = JSON.parse(localStorage.getItem('task_run_draft') || '{}');
+      if (raw.version !== DRAFT_VERSION && Array.isArray(raw.tasks)) {
+        raw.tasks = raw.tasks.map(function (task) {
+          if (Array.isArray(task.operations)) { return task; }
+          return {
+            id: task.id || uid(),
+            hosts: task.hosts || [],
+            hostDetails: task.hostDetails || [],
+            groups: task.groups || [],
+            operations: [{
+              id: uid('o'),
+              name: task.name || '',
+              module: task.module || 'Tshell',
+              config_text: task.config_text || ''
+            }]
+          };
+        });
+        raw.version = DRAFT_VERSION;
+      }
+      return raw;
+    } catch (e) { return {}; }
   }
 
   function writeDraft() {
     if (document.body.dataset.page !== 'config') { return; }
-    localStorage.setItem('task_run_draft', JSON.stringify({ tasks: window.__tasks, workers: window.__workers, actionPath: window.__actionPath }));
+    localStorage.setItem('task_run_draft', JSON.stringify({
+      version: DRAFT_VERSION,
+      tasks: window.__tasks,
+      workers: window.__workers,
+      actionPath: window.__actionPath
+    }));
   }
 
   function initConfigPage() {
@@ -62,8 +90,17 @@
     window.__workers = workers;
     window.__actionPath = actionPath;
 
+    function newOperation() {
+      return {
+        id: uid('o'),
+        name: '',
+        module: 'Tshell',
+        config_text: moduleMap.Tshell ? moduleMap.Tshell.template : FALLBACK_TEMPLATE
+      };
+    }
+
     function newTask() {
-      return { id: uid(), name: '', hosts: [], hostDetails: [], groups: [], module: 'Tshell', config_text: moduleMap.Tshell ? moduleMap.Tshell.template : FALLBACK_TEMPLATE };
+      return { id: uid(), hosts: [], hostDetails: [], groups: [], operations: [newOperation()] };
     }
 
     function templateFor(name) {
@@ -72,6 +109,15 @@
 
     function findTask(id) {
       for (var i = 0; i < tasks.length; i++) { if (tasks[i].id === id) { return tasks[i]; } }
+      return null;
+    }
+
+    function findOperation(taskId, opId) {
+      var task = findTask(taskId);
+      if (!task || !Array.isArray(task.operations)) { return null; }
+      for (var i = 0; i < task.operations.length; i++) {
+        if (task.operations[i].id === opId) { return task.operations[i]; }
+      }
       return null;
     }
 
@@ -103,10 +149,36 @@
         }));
         var selectedCount = (task.hosts || []).length + (task.groups || []).length;
 
-        var options = modules.length ? modules.map(function (m) {
-          return '<option value="' + esc(m.name) + '"' + (m.available ? '' : ' disabled') + (m.name === task.module ? ' selected' : '') + '>' +
-            esc(m.name) + (m.available ? '' : '（' + esc(m.reason) + '）') + '</option>';
-        }).join('') : '<option value="' + esc(task.module) + '">' + esc(task.module) + '</option>';
+        if (!Array.isArray(task.operations) || !task.operations.length) {
+          task.operations = [newOperation()];
+        }
+        task.operations.forEach(function (op) { if (!op.id) { op.id = uid('o'); } });
+
+        var opsHtml = task.operations.map(function (op, opIndex) {
+          var options = modules.length ? modules.map(function (m) {
+            return '<option value="' + esc(m.name) + '"' + (m.available ? '' : ' disabled') + (m.name === op.module ? ' selected' : '') + '>' +
+              esc(m.name) + (m.available ? '' : '（' + esc(m.reason) + '）') + '</option>';
+          }).join('') : '<option value="' + esc(op.module) + '">' + esc(op.module) + '</option>';
+
+          return '' +
+            '<div class="tr-operation" data-op-id="' + esc(op.id) + '">' +
+              '<div class="tr-operation-head">' +
+                '<span class="tr-operation-title">操作 ' + (opIndex + 1) + '</span>' +
+                '<div class="tr-row">' +
+                  '<button data-act="run-op" class="primary">运行此操作</button>' +
+                  '<button data-act="delete-op" class="danger">删除操作</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="tr-grid">' +
+                '<div class="tr-field"><span class="tr-label">操作名称</span><input data-field="name" value="' + esc(op.name) + '" placeholder="例如：检查磁盘使用率"></div>' +
+                '<div class="tr-field"><span class="tr-label">模块，单选</span><select data-field="module">' + options + '</select></div>' +
+              '</div>' +
+              '<div class="tr-field" style="margin-top:10px;">' +
+                '<div class="tr-row tr-between"><span class="tr-label">模块配置，YAML 格式</span><button data-act="template">重置为模板</button></div>' +
+                '<textarea data-field="config_text" style="height:' + calcTextareaHeight(op.config_text) + 'px;">' + esc(op.config_text) + '</textarea>' +
+              '</div>' +
+            '</div>';
+        }).join('');
 
         return '' +
           '<section class="tr-card tr-task" data-id="' + esc(task.id) + '">' +
@@ -114,20 +186,18 @@
               '<div class="tr-card-title" style="margin:0;">任务 ' + (index + 1) + '</div>' +
               '<div class="tr-row">' +
                 '<button data-act="run" class="primary">运行当前任务</button>' +
-                '<button data-act="delete" class="danger">删除</button>' +
+                '<button data-act="delete" class="danger">删除任务</button>' +
               '</div>' +
             '</div>' +
-            '<div class="tr-grid">' +
-              '<div class="tr-field"><span class="tr-label">任务名称</span><input data-field="name" value="' + esc(task.name) + '" placeholder="例如：检查磁盘使用率"></div>' +
-              '<div class="tr-field"><span class="tr-label">主机与群组</span>' +
-                '<div class="tr-row"><button data-act="pick">选择主机</button><span class="tr-muted">' + selectedCount + ' 项已选</span></div>' +
-                '<div class="tr-chips">' + (chips.length ? chips.join('') : '<span class="tr-muted">尚未选择主机</span>') + '</div>' +
-              '</div>' +
-              '<div class="tr-field"><span class="tr-label">模块，单选</span><select data-field="module">' + options + '</select></div>' +
+            '<div class="tr-field">' +
+              '<span class="tr-label">主机与群组（任务级）</span>' +
+              '<div class="tr-row"><button data-act="pick">选择主机</button><span class="tr-muted">' + selectedCount + ' 项已选</span></div>' +
+              '<div class="tr-chips">' + (chips.length ? chips.join('') : '<span class="tr-muted">尚未选择主机</span>') + '</div>' +
             '</div>' +
-            '<div class="tr-field" style="margin-top:12px;">' +
-              '<div class="tr-row tr-between"><span class="tr-label">模块配置，YAML 格式</span><button data-act="template">重置为模板</button></div>' +
-              '<textarea data-field="config_text" style="height:' + calcTextareaHeight(task.config_text) + 'px;">' + esc(task.config_text) + '</textarea>' +
+            '<div class="tr-label" style="margin:14px 0 8px;">操作列表</div>' +
+            '<div class="tr-ops">' + opsHtml + '</div>' +
+            '<div class="tr-row" style="margin-top:12px;">' +
+              '<button data-act="add-op">+ 新增操作</button>' +
             '</div>' +
           '</section>';
       }).join('');
@@ -184,42 +254,58 @@
     $('#taskList').addEventListener('input', function (event) {
       var el = event.target;
       var field = el.dataset.field;
-      var card = el.closest('.tr-task');
-      if (!field || !card) { return; }
-      var task = findTask(card.dataset.id);
-      if (!task || field === 'module') { return; }
+      var opEl = el.closest('.tr-operation');
+      var taskEl = el.closest('.tr-task');
+      if (!field || !opEl || !taskEl) { return; }
+      var op = findOperation(taskEl.dataset.id, opEl.dataset.opId);
+      if (!op) { return; }
       if (field === 'config_text') { el.style.height = calcTextareaHeight(el.value) + 'px'; }
-      task[field] = el.value;
+      op[field] = el.value;
       writeDraft();
     });
 
     $('#taskList').addEventListener('change', function (event) {
       var el = event.target;
-      var field = el.dataset.field;
-      var card = el.closest('.tr-task');
-      if (!field || !card) { return; }
-      var task = findTask(card.dataset.id);
-      if (!task) { return; }
-      if (field === 'module') {
-        var nextModule = el.value;
-        var tpl = templateFor(nextModule);
-        task.module = nextModule;
-        if (tpl) { task.config_text = tpl; }
-        renderTasks();
-        return;
-      }
+      if (el.dataset.field !== 'module') { return; }
+      var opEl = el.closest('.tr-operation');
+      var taskEl = el.closest('.tr-task');
+      if (!opEl || !taskEl) { return; }
+      var op = findOperation(taskEl.dataset.id, opEl.dataset.opId);
+      if (!op) { return; }
+      var tpl = templateFor(el.value);
+      op.module = el.value;
+      if (tpl) { op.config_text = tpl; }
+      renderTasks();
     });
 
     $('#taskList').addEventListener('click', function (event) {
       var button = event.target.closest('[data-act]');
       if (!button) { return; }
-      var card = button.closest('.tr-task');
-      if (!card) { return; }
-      var task = findTask(card.dataset.id);
-      var action = button.dataset.act;
+      var taskEl = button.closest('.tr-task');
+      if (!taskEl) { return; }
+      var task = findTask(taskEl.dataset.id);
       if (!task) { return; }
+      var opEl = button.closest('.tr-operation');
+      var op = opEl ? findOperation(task.id, opEl.dataset.opId) : null;
+      var action = button.dataset.act;
+
       if (action === 'pick') { openHostPicker(task.id); }
-      if (action === 'template') { task.config_text = templateFor(task.module); renderTasks(); }
+      if (action === 'add-op') {
+        if (!Array.isArray(task.operations)) { task.operations = []; }
+        task.operations.push(newOperation());
+        renderTasks();
+      }
+      if (action === 'delete-op') {
+        if (!op) { return; }
+        task.operations = task.operations.filter(function (o) { return o.id !== op.id; });
+        if (!task.operations.length) { task.operations.push(newOperation()); }
+        renderTasks();
+      }
+      if (action === 'template') {
+        if (!op) { return; }
+        op.config_text = templateFor(op.module);
+        renderTasks();
+      }
       if (action === 'delete') {
         tasks = tasks.filter(function (t) { return t.id !== task.id; });
         window.__tasks = tasks;
@@ -227,6 +313,17 @@
         renderTasks();
       }
       if (action === 'run') { runTasks([task], 'single'); }
+      if (action === 'run-op') {
+        if (!op) { return; }
+        var singleOpTask = {
+          id: task.id,
+          hosts: task.hosts,
+          hostDetails: task.hostDetails,
+          groups: task.groups,
+          operations: [op]
+        };
+        runTasks([singleOpTask], 'single');
+      }
     });
 
     $('#addTaskBtn').addEventListener('click', function () {
@@ -299,10 +396,13 @@
       modules = res.modules || [];
       modules.forEach(function (m) { moduleMap[m.name] = m; });
       tasks.forEach(function (task) {
-        var tpl = templateFor(task.module);
-        if (!task.config_text.trim() || task.config_text.trim() === FALLBACK_TEMPLATE.trim()) {
-          task.config_text = tpl;
-        }
+        if (!Array.isArray(task.operations)) { task.operations = []; }
+        task.operations.forEach(function (op) {
+          var tpl = templateFor(op.module);
+          if (!op.config_text || !op.config_text.trim() || op.config_text.trim() === FALLBACK_TEMPLATE.trim()) {
+            op.config_text = tpl;
+          }
+        });
       });
       renderTasks();
     }).catch(function (e) {

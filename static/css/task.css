@@ -15,6 +15,10 @@ body { margin: 0; font-family: var(--font-sans, system-ui, -apple-system, "Segoe
 .tr-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 0.5px solid var(--color-border-secondary, rgba(0,0,0,.3)); border-radius: 999px; font-size: 12px; background: var(--color-background-secondary, #f9fafb); }
 .tr-chips { display: flex; gap: 6px; flex-wrap: wrap; min-height: 24px; }
 .tr-task { border-left: 3px solid var(--color-border-info, #378add); }
+.tr-ops { display: flex; flex-direction: column; gap: 12px; }
+.tr-operation { background: var(--color-background-secondary, #f9fafb); border: 0.5px solid var(--color-border-tertiary, rgba(0,0,0,.15)); border-left: 2px solid var(--color-border-success, #3b6d11); border-radius: var(--border-radius-md, 8px); padding: 12px 14px; }
+.tr-operation-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.tr-operation-title { font-size: 12px; font-weight: 500; }
 .tr-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
 input, select, textarea, button { font: inherit; }
 input, select, textarea { border: 0.5px solid var(--color-border-secondary, rgba(0,0,0,.3)); border-radius: var(--border-radius-md, 8px); padding: 6px 9px; background: var(--color-background-primary, #fff); color: var(--color-text-primary, #1f2937); }
