@@ -1,0 +1,6 @@
+{
+  "host": "127.0.0.1",
+  "port": 5002,
+  "open_browser": true,
+  "home_page": "task"
+}

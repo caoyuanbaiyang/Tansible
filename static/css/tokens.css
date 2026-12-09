@@ -1,0 +1,31 @@
+/* 统一设计令牌：以 FlowForge 视觉为基准 */
+:root {
+  --ff-bg-start: #eef2f9;
+  --ff-bg-end: #e2e8f0;
+  --ff-panel: rgba(255, 255, 255, 0.96);
+  --ff-surface: #ffffff;
+  --ff-surface-soft: #fafcff;
+  --ff-surface-muted: #f1f5f9;
+  --ff-border: rgba(203, 213, 225, 0.5);
+  --ff-border-strong: #cbd5e1;
+  --ff-text: #0f172a;
+  --ff-text-soft: #1e293b;
+  --ff-text-muted: #64748b;
+  --ff-primary: #3b82f6;
+  --ff-primary-hover: #2563eb;
+  --ff-primary-soft: #eff6ff;
+  --ff-success: #16a34a;
+  --ff-success-soft: #dcfce7;
+  --ff-danger: #dc2626;
+  --ff-danger-soft: #fee2e2;
+  --ff-warning: #d97706;
+  --ff-warning-soft: #fef3c7;
+  --ff-radius-sm: 8px;
+  --ff-radius-md: 14px;
+  --ff-radius-lg: 24px;
+  --ff-radius-pill: 999px;
+  --ff-shadow-panel: 0 25px 45px -12px rgba(0, 0, 0, 0.2), 0 1px 2px rgba(0, 0, 0, 0.02);
+  --ff-shadow-card: 0 4px 10px rgba(0, 0, 0, 0.02);
+  --ff-font: system-ui, -apple-system, 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+  --ff-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

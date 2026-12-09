@@ -1,0 +1,28 @@
+/* 统一结果页：筛选、复制、明细 */
+.ff-filter-panel { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.ff-filter-group { display: flex; flex-direction: column; gap: 5px; min-width: 130px; }
+.ff-filter-control { display: flex; gap: 6px; }
+.ff-filter-control .ff-select { width: auto; min-width: 88px; }
+.ff-filter-control .ff-input { flex: 1; min-width: 100px; }
+.ff-result-count { margin-left: auto; font-size: 0.8125rem; color: var(--ff-text-muted); white-space: nowrap; }
+
+.ff-copy-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  background: var(--ff-surface-soft);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius-sm);
+  padding: 10px 12px;
+}
+.ff-copy-columns { display: flex; flex-wrap: wrap; gap: 12px; }
+.ff-copy-columns label { font-size: 0.8125rem; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.ff-copy-status { font-size: 0.8125rem; }
+.ff-copy-status.ok { color: var(--ff-success); }
+.ff-copy-status.error { color: var(--ff-danger); }
+
+.ff-msg { white-space: pre-wrap; word-break: break-word; }
+.ff-status-ok { color: var(--ff-success); }
+.ff-status-bad { color: var(--ff-danger); }
+.ff-job-error { margin-top: 10px; color: var(--ff-danger); font-size: 0.875rem; }

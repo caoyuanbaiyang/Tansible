@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}Tansible 任务配置{% endblock %}
+{% block page %}config{% endblock %}
+{% block heading %}Tansible 任务配置{% endblock %}
+{% block subtitle %}主机选择 · 模块编排 · 一键执行{% endblock %}
+{% block nav_task %}active{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/task.css') }}">
+{% endblock %}
+{% block content %}
+<section class="ff-card">
+  <div class="ff-card-title">运行配置</div>
+  <div class="ff-grid">
+    <div class="ff-field">
+      <span class="ff-label">hosts 文件</span>
+      <div class="ff-row">
+        <input id="hostsFile" class="ff-input" style="flex:1;min-width:150px;" value="config/hosts.yaml">
+        <button id="loadHostsBtn" class="ff-btn">加载主机</button>
+      </div>
+    </div>
+    <div class="ff-field">
+      <span class="ff-label">groups 文件</span>
+      <div class="ff-row">
+        <input id="groupsFile" class="ff-input" style="flex:1;min-width:150px;" value="config/groups.yaml">
+        <button id="loadGroupsBtn" class="ff-btn">加载群组</button>
+      </div>
+    </div>
+    <div class="ff-field">
+      <span class="ff-label">本次运行线程数</span>
+      <input id="workers" class="ff-input" type="number" min="1" max="100" value="4">
+    </div>
+    <div class="ff-field">
+      <span class="ff-label">当前状态</span>
+      <span id="configStatus" class="ff-muted">正在读取主机索引...</span>
+      <span id="groupStatus" class="ff-muted">群组未加载</span>
+    </div>
+  </div>
+</section>
+
+<div id="taskList"></div>
+
+<section class="ff-card">
+  <div class="ff-row">
+    <button id="addTaskBtn" class="ff-btn primary">新建任务</button>
+    <input id="actionPath" class="ff-input" style="width:260px;" value="config/action_generated.yaml">
+    <label class="ff-muted"><input id="overwriteAction" type="checkbox"> 确认覆盖已存在文件</label>
+    <button id="saveActionBtn" class="ff-btn">保存为 action 文件</button>
+    <button id="runAllBtn" class="ff-btn primary">运行全部任务</button>
+  </div>
+  <pre id="yamlPreview" class="ff-muted" hidden></pre>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>window.TASK_RUN_INIT = {{ init|tojson }};</script>
+<script src="{{ url_for('static', filename='js/task.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}Tansible 主机选择{% endblock %}
+{% block page %}hosts{% endblock %}
+{% block heading %}为主任务选择主机{% endblock %}
+{% block subtitle %}搜索主机、勾选群组，确认后列入任务卡片{% endblock %}
+{% block nav_task %}active{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/task.css') }}">
+{% endblock %}
+{% block content %}
+<section class="ff-card">
+  <div class="ff-row ff-between">
+    <div class="ff-row">
+      <input id="hostSearch" class="ff-input" style="width:280px;" placeholder="搜索主机ID / IP / 用户名">
+      <button id="searchBtn" class="ff-btn">查询</button>
+      <span id="hostCount" class="ff-muted">正在读取主机索引...</span>
+    </div>
+    <button id="backBtn" class="ff-btn">返回配置页</button>
+  </div>
+</section>
+
+<div class="tr-two-col">
+  <section class="ff-card">
+    <div class="ff-card-title">群组与 ALL</div>
+    <div id="groupList" class="tr-chips" style="margin-bottom:8px;"></div>
+    <div class="ff-muted" style="margin-bottom:14px;">选择 ALL 后将忽略其他主机和群组，且无需加载 groups 文件。</div>
+    <div class="tr-tablewrap tr-hosts-table">
+      <div class="tr-line head">
+        <div class="tr-cell">选择</div>
+        <div class="tr-cell">主机ID</div>
+        <div class="tr-cell">IP</div>
+        <div class="tr-cell">用户名</div>
+        <div class="tr-cell">连接方式</div>
+        <div class="tr-cell">来源</div>
+      </div>
+      <div id="hostRows"></div>
+    </div>
+    <div id="hostPager" class="tr-pager"></div>
+  </section>
+
+  <section class="ff-card">
+    <div class="ff-card-title">已选明细</div>
+    <div class="ff-muted" style="margin-bottom:10px;">确认后将列入任务卡片</div>
+    <div id="selectedList" class="tr-chips" style="margin-bottom:14px;"></div>
+    <div class="ff-row">
+      <button id="confirmBtn" class="ff-btn primary">确认/选中</button>
+      <button id="clearBtn" class="ff-btn">清空</button>
+      <span id="selectedCount" class="ff-muted">0 项已选</span>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>window.TASK_RUN_INIT = {{ init|tojson }};</script>
+<script src="{{ url_for('static', filename='js/task.js') }}"></script>
+{% endblock %}

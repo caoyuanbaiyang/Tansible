@@ -1,0 +1,125 @@
+/* 统一应用骨架：所有页面共享 */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: var(--ff-font);
+  background: linear-gradient(145deg, var(--ff-bg-start) 0%, var(--ff-bg-end) 100%);
+  color: var(--ff-text-soft);
+  min-height: 100vh;
+  padding: 2rem 1.5rem;
+  line-height: 1.5;
+}
+
+.ff-panel {
+  max-width: 1600px;
+  margin: 0 auto;
+  background: var(--ff-panel);
+  backdrop-filter: blur(0px);
+  border-radius: var(--ff-radius-lg);
+  box-shadow: var(--ff-shadow-panel);
+  overflow: hidden;
+}
+
+.ff-body { padding: 1.5rem 2rem 2rem; display: flex; flex-direction: column; gap: 1.5rem; }
+
+.ff-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--ff-border);
+}
+.ff-title { margin: 0; font-size: 1.5rem; font-weight: 700; color: var(--ff-text); letter-spacing: -0.02em; }
+.ff-subtitle { margin: 4px 0 0; font-size: 0.875rem; color: var(--ff-text-muted); }
+.ff-nav { display: flex; gap: 8px; flex-wrap: wrap; }
+.ff-nav a {
+  text-decoration: none;
+  color: var(--ff-text-soft);
+  font-size: 0.875rem;
+  padding: 6px 14px;
+  border-radius: var(--ff-radius-pill);
+  border: 1px solid var(--ff-border);
+  background: var(--ff-surface);
+  transition: all 0.15s ease;
+}
+.ff-nav a:hover, .ff-nav a.active { background: var(--ff-primary-soft); border-color: var(--ff-primary); color: var(--ff-primary-hover); }
+
+.ff-card {
+  background: var(--ff-surface);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius-md);
+  box-shadow: var(--ff-shadow-card);
+  padding: 1.25rem;
+}
+.ff-card-title { font-size: 1rem; font-weight: 600; color: var(--ff-text); margin-bottom: 12px; }
+.ff-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ff-between { justify-content: space-between; }
+.ff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.ff-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ff-label { font-size: 0.8125rem; font-weight: 600; color: var(--ff-text-soft); }
+.ff-muted { color: var(--ff-text-muted); font-size: 0.8125rem; }
+
+button, input, select, textarea { font-family: inherit; }
+.ff-btn {
+  border: 1px solid var(--ff-border-strong);
+  border-radius: var(--ff-radius-sm);
+  padding: 7px 14px;
+  background: var(--ff-surface);
+  color: var(--ff-text-soft);
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: all 0.15s ease;
+}
+.ff-btn:hover { border-color: var(--ff-primary); color: var(--ff-primary-hover); }
+.ff-btn.primary { background: var(--ff-primary); border-color: var(--ff-primary); color: #fff; }
+.ff-btn.primary:hover { background: var(--ff-primary-hover); }
+.ff-btn.danger { color: var(--ff-danger); border-color: #fca5a5; }
+.ff-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.ff-input, .ff-select, .ff-textarea {
+  border: 1px solid var(--ff-border-strong);
+  border-radius: var(--ff-radius-sm);
+  padding: 7px 10px;
+  background: var(--ff-surface);
+  color: var(--ff-text);
+  font-size: 0.875rem;
+  width: 100%;
+}
+.ff-textarea { font-family: var(--ff-mono); font-size: 0.8125rem; min-height: 220px; resize: vertical; }
+
+.ff-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--ff-text-soft);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: var(--ff-radius-pill);
+  font-size: 0.875rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.2s ease;
+  z-index: 9999;
+}
+.ff-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.ff-toast.error { background: var(--ff-danger); }
+
+.ff-metric { background: var(--ff-surface-soft); border: 1px solid var(--ff-border); border-radius: var(--ff-radius-sm); padding: 12px; }
+.ff-metric-label { font-size: 0.75rem; color: var(--ff-text-muted); }
+.ff-metric-value { font-size: 1.5rem; font-weight: 700; color: var(--ff-text); }
+
+.ff-table-wrap { overflow-x: auto; }
+table.ff-table { border-collapse: collapse; width: 100%; font-size: 0.8125rem; }
+.ff-table th, .ff-table td { border: 1px solid var(--ff-border); padding: 10px 12px; text-align: left; vertical-align: top; }
+.ff-table th { background: var(--ff-surface-muted); font-weight: 600; color: var(--ff-text); }
+.ff-table tbody tr:nth-child(even) { background: var(--ff-surface-soft); }
+.ff-table tbody tr:hover { background: var(--ff-primary-soft); }
+.ff-table tr.failed td { color: var(--ff-danger); }
+
+@media (max-width: 880px) {
+  body { padding: 1rem 0.75rem; }
+  .ff-body { padding: 1rem; }
+}

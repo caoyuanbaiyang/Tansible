@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>{% block title %}Tansible{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+  {% block styles %}{% endblock %}
+</head>
+<body data-page="{% block page %}{% endblock %}">
+  <div class="ff-panel">
+    <div class="ff-body">
+      <header class="ff-header">
+        <div>
+          <h1 class="ff-title">{% block heading %}Tansible{% endblock %}</h1>
+          <p class="ff-subtitle">{% block subtitle %}任务编排与执行控制台{% endblock %}</p>
+        </div>
+        <nav class="ff-nav">
+          <a href="/" class="{% block nav_task %}{% endblock %}">任务配置</a>
+          <a href="/legacy" class="{% block nav_legacy %}{% endblock %}">配置文件执行</a>
+        </nav>
+      </header>
+      <div id="toast" class="ff-toast tr-toast"></div>
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

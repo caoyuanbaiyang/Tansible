@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% block title %}Tansible 配置文件执行{% endblock %}
+{% block page %}legacy{% endblock %}
+{% block heading %}Tansible 配置文件执行{% endblock %}
+{% block subtitle %}选择配置 | 多线程执行 | 实时预览{% endblock %}
+{% block nav_legacy %}active{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/flowforge.css') }}">
+{% endblock %}
+{% block content %}
+
+<div class="glass-panel">
+    <div class="dashboard">
+        <!-- 优雅标题区 - 完全本地图标/无外部资源 -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-1">
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight flex items-center gap-2" style="color:#0f172a;">
+                    <span>⚙️🔗</span> 
+                    FlowForge · 编排工坊
+                </h1>
+                <p class="text-sm text-slate-500 mt-1 flex items-center gap-1"><span>📂</span> 选择配置 | 多线程执行 | 实时预览</p>
+            </div>
+            <div class="badge-icon"><span>🖥️</span> 并发控制台</div>
+        </div>
+
+        <!-- 三栏核心区域 -->
+        <div class="triple-col">
+            <!-- 左侧：文件浏览器 -->
+            <div class="file-explorer-card">
+                <div class="card-header">
+                    <span>💾</span> 工作空间 · 文件树
+                    <span class="text-xs text-gray-400 ml-auto"><span>📂</span> 点击目录展开</span>
+                </div>
+                <div id="file-list" style="scrollbar-width: thin;">
+                    <div class="text-center py-10 text-slate-400 text-sm"><span>⏳</span> 加载配置目录...</div>
+                </div>
+            </div>
+
+            <!-- 中间：传送按钮组 (本地字符箭头) -->
+            <div class="transfer-buttons">
+                <button class="transfer-btn" onclick="transferFilePath('host_file_path')" title="传输主机文件路径">
+                    <span>➡️</span>
+                </button>
+                <button class="transfer-btn" onclick="transferFilePath('group_file_path')" title="传输群组文件路径">
+                    <span>➡️</span>
+                </button>
+                <button class="transfer-btn" onclick="transferFilePath('action_file_path')" title="传输动作文件路径">
+                    <span>➡️</span>
+                </button>
+            </div>
+
+            <!-- 右侧：表单配置区域 所有图标替换为emoji -->
+            <div class="config-card">
+                <form method="post" id="mainForm">
+                    <div class="form-group">
+                        <div class="form-label"><span class="icon-emoji">🖧</span> 主机配置文件</div>
+                        <input type="text" id="host_file_path" name="host_file_path" class="form-input" 
+                               placeholder="/config/hosts.yaml" value="{{ host_file_path if host_file_path else default_hosts_file }}">
+                        <span class="error-msg">
+                            {% if error_messages.get('hosts_config_file') %}
+                            <span>⚠️</span> {{ error_messages.hosts_config_file }}
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="form-group">
+                        <div class="form-label"><span class="icon-emoji">👥</span> 群组配置文件</div>
+                        <input type="text" id="group_file_path" name="group_file_path" class="form-input"
+                               placeholder="/config/groups.yaml" value="{{ group_file_path if group_file_path else default_groups_file }}">
+                        <span class="error-msg">
+                            {% if error_messages.get('groups_config_file') %}
+                            <span>⚠️</span> {{ error_messages.groups_config_file }}
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="form-group">
+                        <div class="form-label"><span class="icon-emoji">⚙️</span> 动作定义文件</div>
+                        <input type="text" id="action_file_path" name="action_file_path" class="form-input"
+                               placeholder="/config/actions.yaml" value="{{ action_file_path if action_file_path else default_action_file }}">
+                        <span class="error-msg">
+                            {% if error_messages.get('action_file') %}
+                            <span>⚠️</span> {{ error_messages.action_file }}
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="form-group">
+                        <div class="form-label"><span class="icon-emoji">📊</span> 最大并发线程数</div>
+                        <input type="number" id="max_workers" name="max_workers" min="1" class="form-input"
+                               value="{{ max_workers if max_workers else 1 }}">
+                        {% if error_messages.get('workers') %}
+                        <span class="error-msg"><span>⚠️</span> {{ error_messages.workers }}</span>
+                        {% endif %}
+                    </div>
+                    <button type="submit" class="btn-run" id="submitBtn">
+                        <span>▶️</span> 启动工作流
+                    </button>
+                    <div class="loading-message" id="loadingMsg">
+                        <div class="loading-spinner"></div>
+                        <span>任务正在执行中，请稍后...</span>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 底部：文件内容预览区 -->
+        <div class="preview-section">
+            <div class="preview-header">
+                <span>📄</span> 智能预览面板
+                <span class="text-xs text-gray-400 ml-auto"><span>👁️</span> 支持 YAML / TXT / MD</span>
+            </div>
+            <div id="file-preview" class="file-preview">
+                <div id="preview-header" class="text-sm font-semibold pb-2 border-b mb-2 text-slate-700"></div>
+                <pre id="preview-content" class="file-preview-content text-sm"></pre>
+            </div>
+            <div class="preview-placeholder" id="preview-placeholder" style="display: flex;">
+                <span style="font-size:2rem;">📄</span>
+                <span>点击左侧文件，可预览 YAML / TXT / MD 内容</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/legacy.js') }}"></script>
+{% endblock %}
