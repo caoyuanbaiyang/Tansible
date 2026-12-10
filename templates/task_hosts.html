@@ -26,7 +26,7 @@
     <div class="ff-muted" style="margin-bottom:14px;">选择 ALL 后将忽略其他主机和群组，且无需加载 groups 文件。</div>
     <div class="tr-tablewrap tr-hosts-table">
       <div class="tr-line head">
-        <div class="tr-cell">选择</div>
+        <div class="tr-cell"><input type="checkbox" id="selectAllHosts" title="全选当前页主机"></div>
         <div class="tr-cell">主机ID</div>
         <div class="tr-cell">IP</div>
         <div class="tr-cell">用户名</div>
@@ -43,7 +43,7 @@
     <div class="ff-muted" style="margin-bottom:10px;">确认后将列入任务卡片</div>
     <div id="selectedList" class="tr-chips" style="margin-bottom:14px;"></div>
     <div class="ff-row">
-      <button id="confirmBtn" class="ff-btn primary">确认/选中</button>
+      <button id="confirmBtn" class="ff-btn primary">确认</button>
       <button id="clearBtn" class="ff-btn">清空</button>
       <span id="selectedCount" class="ff-muted">0 项已选</span>
     </div>

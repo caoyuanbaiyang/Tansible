@@ -434,6 +434,22 @@
         cb.disabled = isAll;
         if (isAll) { cb.checked = false; }
       });
+      syncSelectAllState();
+    }
+
+    function syncSelectAllState() {
+      var box = $('#selectAllHosts');
+      if (!box) { return; }
+      var all = $('input[data-group="ALL"]');
+      var isAll = all && all.checked;
+      var hosts = $$('input[data-host]');
+      box.disabled = isAll || hosts.length === 0;
+      box.checked = false;
+      box.indeterminate = false;
+      if (isAll || !hosts.length) { return; }
+      var checked = hosts.filter(function (cb) { return cb.checked; }).length;
+      if (checked === hosts.length) { box.checked = true; }
+      else if (checked > 0) { box.indeterminate = true; }
     }
 
     function renderGroups(groups) {
@@ -491,15 +507,22 @@
     }
 
     var currentPage = 1;
-    var pageSize = 200;
+    var PAGE_SIZE_OPTIONS = [50, 100, 200, 500, 1000];
+    var savedPageSize = Number(localStorage.getItem('task_run_hosts_page_size'));
+    var pageSize = PAGE_SIZE_OPTIONS.indexOf(savedPageSize) >= 0 ? savedPageSize : 100;
 
     function renderPager(res) {
       var box = $('#hostPager');
       if (!box) { return; }
       var pages = res.pages || 1;
       var page = res.page || 1;
+      var sizeOptions = PAGE_SIZE_OPTIONS.map(function (n) {
+        return '<option value="' + n + '"' + (n === pageSize ? ' selected' : '') + '>' + n + '</option>';
+      }).join('');
       box.innerHTML = '<button data-page="' + (page - 1) + '"' + (page <= 1 ? ' disabled' : '') + '>上一页</button>' +
-        '<span class="tr-muted">第 ' + page + ' / ' + pages + ' 页 · 每页 ' + (res.page_size || pageSize) + ' 条</span>' +
+        '<span class="tr-muted">第 ' + page + ' / ' + pages + ' 页 · 每页</span>' +
+        '<select id="pageSizeSelect" class="ff-select" style="width:auto;padding:3px 6px;">' + sizeOptions + '</select>' +
+        '<span class="tr-muted">条</span>' +
         '<button data-page="' + (page + 1) + '"' + (page >= pages ? ' disabled' : '') + '>下一页</button>';
     }
 
@@ -521,8 +544,21 @@
       if (!btn || btn.disabled) { return; }
       search(Number(btn.dataset.page));
     });
-    $('#hostRows').addEventListener('change', updateSelected);
+    $('#selectAllHosts').addEventListener('change', function (event) {
+      var checked = event.target.checked;
+      $$('input[data-host]').forEach(function (cb) { cb.checked = checked; });
+      updateSelected();
+    });
+    $('#hostRows').addEventListener('change', function () { syncSelectAllState(); updateSelected(); });
     $('#groupList').addEventListener('change', function () { syncAllState(); updateSelected(); });
+    $('#hostPager').addEventListener('change', function (event) {
+      if (!event.target || event.target.id !== 'pageSizeSelect') { return; }
+      var next = Number(event.target.value);
+      if (PAGE_SIZE_OPTIONS.indexOf(next) < 0 || next === pageSize) { return; }
+      pageSize = next;
+      localStorage.setItem('task_run_hosts_page_size', String(pageSize));
+      search(1);
+    });
 
     $('#clearBtn').addEventListener('click', function () {
       $$('input[data-host]').forEach(function (cb) { cb.checked = false; });
