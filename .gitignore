@@ -6,3 +6,4 @@
 /config/
 /download/
 /venv/
+/__pycache__/
