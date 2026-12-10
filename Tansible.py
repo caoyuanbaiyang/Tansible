@@ -26,6 +26,7 @@ class Tansible(object):
         self.step_by_step = step_by_step if step_by_step is not None else False
 
         self.result = []
+        self.elapsed = 0
 
     def for_init(self):
         # 初始化函数
@@ -169,8 +170,9 @@ class Tansible(object):
         # 执行完毕后，对执行结果进行统计
         self.statistics_result()
         end_time = time.time()
+        self.elapsed = end_time - start_time
         C.log.info('')
-        C.log.info(f"time cost:{end_time - start_time:.2f} seconds")
+        C.log.info(f"time cost:{self.elapsed:.2f} seconds")
         C.log.green(f'############任务{self.actions_file_name}执行完成############')
         # self.dump_result_file()
         # self.dump_result_to_html()
@@ -241,11 +243,26 @@ class Tansible(object):
             """
 
         # 渲染模板
+        # 统计概览：口径与 Web 结果页保持一致
+        tasknames = set()
+        success_count = 0
+        for result in self.result:
+            tasknames.add(result.get('taskname') or '未命名')
+            if result.get('status') == 'success':
+                success_count += 1
+        total_count = len(self.result)
+        failed_count = total_count - success_count
+
         html_content = template.replace('{{table_rows}}', table_rows)
         html_content = html_content.replace('{{host_file_path}}', host_file_path)
         html_content = html_content.replace('{{group_file_path}}', group_file_path)
         html_content = html_content.replace('{{action_file_path}}', action_file_path)
         html_content = html_content.replace('{{max_workers}}', str(self.max_workers))
+        html_content = html_content.replace('{{metric_jobs}}', str(len(tasknames)))
+        html_content = html_content.replace('{{metric_hosts}}', str(total_count))
+        html_content = html_content.replace('{{metric_success}}', str(success_count))
+        html_content = html_content.replace('{{metric_failed}}', str(failed_count))
+        html_content = html_content.replace('{{metric_elapsed}}', '{:.2f}s'.format(self.elapsed))
 
         # 写入 HTML 文件
         with open(result_file, mode='w', encoding="utf-8", errors='ignore') as f:
